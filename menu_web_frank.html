@@ -1,0 +1,311 @@
+<!--
+Archivo: index.html
+Descripción: Página web autoconclusiva basada en tu código C++ (Comida Rápida Frank).
+Esta versión cumple tus elecciones:
+- Mantiene el login exacto: Usuario = "Frank Alberto" / Contraseña = "12345".
+- Guarda la factura como archivo TXT descargable (nombre: factura_frank.txt).
+- No usa Firebase; todo funciona localmente o cuando lo subas a GitHub Pages.
+- Menú idéntico al del código C++ original.
+- QR que apunta a la URL actual.
+
+Instrucciones rápidas después de abrir el archivo:
+1) Guardar este contenido en un archivo llamado index.html.
+2) Abrir en el navegador (doble clic) — se mostrará pantalla de login.
+3) Iniciar sesión con Usuario: Frank Alberto / Contraseña: 12345
+4) Hacer pedidos, luego pulsar "Enviar pedido" para generar y descargar factura_frank.txt.
+
+-->
+
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Comida Rápida Frank</title>
+  <style>
+    :root{--accent:#d62828;--muted:#666;--bg:#fff7f2}
+    body{font-family:Inter,Segoe UI,Arial,Helvetica,sans-serif;margin:0;background:var(--bg);color:#111}
+    .container{max-width:980px;margin:20px auto;padding:18px}
+    .card{background:white;border-radius:12px;padding:14px;box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+    header{display:flex;justify-content:space-between;align-items:center}
+    h1{color:var(--accent);margin:0}
+    .menu-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
+    .item-row{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+    button{background:var(--accent);color:white;border:0;padding:8px 10px;border-radius:8px;cursor:pointer}
+    input[type=text],input[type=tel],input[type=number],input[type=password]{padding:8px;border-radius:8px;border:1px solid #ddd;width:100%}
+    .hidden{display:none}
+    .qr-box img{width:120px;height:120px}
+    .login-screen{min-height:50vh;display:flex;align-items:center;justify-content:center}
+    pre{white-space:pre-wrap}
+    footer{margin-top:20px;color:var(--muted);font-size:0.9rem}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="login" class="login-screen card">
+      <div style="width:420px">
+        <h2>Ingreso - Comida Rápida Frank</h2>
+        <p>Ingrese credenciales para acceder al sistema.</p>
+        <div style="display:grid;gap:8px">
+          <label>Usuario</label>
+          <input id="inputUser" type="text" placeholder="Usuario (ej: Frank Alberto)" />
+          <label>Contraseña</label>
+          <input id="inputPass" type="password" placeholder="Contraseña" />
+          <div style="display:flex;gap:8px;margin-top:8px;justify-content:flex-end">
+            <button id="loginBtn">Entrar</button>
+          </div>
+          <div style="margin-top:8px;color:var(--muted);font-size:0.9rem">Usuario y contraseña por defecto: <strong>Frank Alberto</strong> / <strong>12345</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="app" class="hidden">
+      <header>
+        <div>
+          <h1>Comida Rápida Frank</h1>
+          <div style="color:var(--muted)">Bienvenido al sistema de pedidos - versión web</div>
+        </div>
+        <div class="qr-box card" style="padding:8px;display:flex;flex-direction:column;align-items:center">
+          <div id="qrcode"></div>
+          <small style="color:var(--muted);margin-top:6px">Escanea para abrir este menú</small>
+        </div>
+      </header>
+
+      <main style="margin-top:18px;display:flex;gap:12px">
+        <div style="flex:1">
+          <div class="card">
+            <div style="display:flex;gap:8px;align-items:center">
+              <input id="search" placeholder="Buscar producto..." style="flex:1;padding:10px;border-radius:8px;border:1px solid #ddd">
+              <button id="genQRBtn">Regenerar QR</button>
+            </div>
+            <div class="menu-grid" id="menu"></div>
+          </div>
+        </div>
+
+        <aside style="width:360px">
+          <div class="card">
+            <h3>Carrito</h3>
+            <div id="cartItems">Carrito vacío</div>
+            <div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <input id="customerName" type="text" placeholder="Nombre del cliente" />
+              <input id="customerPhone" type="tel" placeholder="Teléfono (opcional)" />
+            </div>
+            <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+              <input id="splitCount" type="number" min="1" value="1" style="width:120px;padding:8px;border-radius:8px;border:1px solid #ddd">
+              <div style="color:var(--muted)">¿Entre cuántas personas se divide la cuenta?</div>
+            </div>
+            <div style="margin-top:12px;display:flex;gap:8px">
+              <button id="checkoutBtn">Enviar pedido (Descargar factura TXT)</button>
+              <button id="printBtn" style="background:#ffd166;color:#111">Imprimir factura</button>
+            </div>
+            <div id="orderStatus" style="margin-top:8px;color:var(--muted)"></div>
+          </div>
+        </aside>
+      </main>
+
+      <footer>Esta versión guarda la factura como archivo TXT descargable (igual que tu programa C++ original).</footer>
+    </div>
+  </div>
+
+  <script>
+    // Credenciales (mantener EXACTAS según petición)
+    const VALID_USER = 'Frank Alberto';
+    const VALID_PASS = '12345';
+
+    // Menú replicado del código C++ original
+    const MENU = [
+      {id:'c1', categoria:'Combos', nombre:'Combo Hamburguesa + Papas + Refresco', precio:380},
+      {id:'c2', categoria:'Combos', nombre:'Combo Pollo Frito + Papas + Refresco', precio:420},
+      {id:'c3', categoria:'Combos', nombre:'Combo Pizza personal + Refresco', precio:390},
+      {id:'c4', categoria:'Combos', nombre:'Combo Hot Dog + Papas + Refresco', precio:320},
+      {id:'h1', categoria:'Hamburguesas', nombre:'Hamburguesa Clásica', precio:150},
+      {id:'h2', categoria:'Hamburguesas', nombre:'Hamburguesa Doble', precio:220},
+      {id:'h3', categoria:'Hamburguesas', nombre:'Hamburguesa BBQ', precio:200},
+      {id:'h4', categoria:'Hamburguesas', nombre:'Hamburguesa Mixta', precio:240},
+      {id:'p1', categoria:'Pollo', nombre:'Pollo Frito (Entero)', precio:350},
+      {id:'p2', categoria:'Pollo', nombre:'Pollo Frito (Mitad)', precio:200},
+      {id:'p3', categoria:'Pollo', nombre:'Alitas BBQ (6 piezas)', precio:220},
+      {id:'p4', categoria:'Pollo', nombre:'Tiras de Pollo (6 piezas)', precio:180},
+      {id:'a1', categoria:'Arroz', nombre:'Arroz frito grande', precio:400},
+      {id:'a2', categoria:'Arroz', nombre:'Arroz frito mediano', precio:300},
+      {id:'a3', categoria:'Arroz', nombre:'Arroz frito pequeño', precio:200},
+      {id:'ac1', categoria:'Acompañantes', nombre:'Papas fritas grande', precio:150},
+      {id:'ac2', categoria:'Acompañantes', nombre:'Papas fritas mediana', precio:120},
+      {id:'ac3', categoria:'Acompañantes', nombre:'Yuca frita', precio:130},
+      {id:'ac4', categoria:'Acompañantes', nombre:'Tostones', precio:140},
+      {id:'ac5', categoria:'Acompañantes', nombre:'Ensalada fresca', precio:120},
+      {id:'pz1', categoria:'Pizzas', nombre:'Pizza personal', precio:350},
+      {id:'pz2', categoria:'Pizzas', nombre:'Pizza mediana', precio:450},
+      {id:'pz3', categoria:'Pizzas', nombre:'Pizza familiar', precio:600},
+      {id:'hd1', categoria:'Hot Dogs', nombre:'Hot Dog clásico', precio:180},
+      {id:'hd2', categoria:'Hot Dogs', nombre:'Hot Dog con queso', precio:200},
+      {id:'hd3', categoria:'Hot Dogs', nombre:'Hot Dog especial', precio:220},
+      {id:'b1', categoria:'Bebidas', nombre:'Agua', precio:50},
+      {id:'b2', categoria:'Bebidas', nombre:'Refresco lata', precio:100},
+      {id:'b3', categoria:'Bebidas', nombre:'Jugo natural', precio:120},
+      {id:'b4', categoria:'Bebidas', nombre:'Cerveza', precio:180},
+      {id:'b5', categoria:'Bebidas', nombre:'Café', precio:80},
+      {id:'b6', categoria:'Bebidas', nombre:'Té', precio:70},
+      {id:'s1', categoria:'Sushi', nombre:'Sushi roll clásico', precio:200},
+      {id:'s2', categoria:'Sushi', nombre:'Sushi roll especial', precio:260},
+      {id:'s3', categoria:'Sushi', nombre:'Sushi roll tempura', precio:240},
+      {id:'d1', categoria:'Postres', nombre:'Helado', precio:120},
+      {id:'d2', categoria:'Postres', nombre:'Brownie', precio:150},
+      {id:'d3', categoria:'Postres', nombre:'Cheesecake', precio:180},
+      {id:'d4', categoria:'Postres', nombre:'Flan', precio:130}
+    ];
+
+    // Helpers
+    const $ = s => document.querySelector(s);
+    let cart = {};
+
+    function renderMenu(filter=''){
+      const container = $('#menu'); container.innerHTML='';
+      const f = filter.trim().toLowerCase();
+      let lastCat = '';
+      MENU.filter(it => it.nombre.toLowerCase().includes(f) || it.categoria.toLowerCase().includes(f)).forEach(item => {
+        const el = document.createElement('div'); el.className='card';
+        el.innerHTML = `<div style="font-weight:600;color:var(--accent)">${item.categoria}</div><h4 style="margin:8px 0">${item.nombre}</h4><div class="item-row"><strong>$${item.precio.toFixed(2)}</strong><div><button data-id="${item.id}">Agregar</button></div></div>`;
+        container.appendChild(el);
+      });
+      document.querySelectorAll('button[data-id]').forEach(b=>b.addEventListener('click', e=> addToCart(e.target.dataset.id)));
+    }
+
+    function addToCart(id){ cart[id] = (cart[id]||0)+1; renderCart(); }
+    function removeFromCart(id){ if(!cart[id]) return; cart[id]--; if(cart[id]<=0) delete cart[id]; renderCart(); }
+
+    function renderCart(){
+      const container = $('#cartItems'); container.innerHTML='';
+      const ids = Object.keys(cart);
+      if(ids.length===0){ container.innerHTML='<div style="color:var(--muted)">Carrito vacío</div>'; return }
+      let subtotal=0;
+      ids.forEach(id=>{
+        const item = MENU.find(m=>m.id===id);
+        const qty = cart[id];
+        const lineTotal = item.precio * qty;
+        subtotal += lineTotal;
+        const row = document.createElement('div'); row.style.display='flex'; row.style.justifyContent='space-between'; row.style.marginTop='8px';
+        row.innerHTML = `<div>${item.nombre} x ${qty}</div><div>$${lineTotal.toFixed(2)} <button data-remove="${id}" style="margin-left:8px;padding:4px;border-radius:6px;background:#eee;color:#333;border:0">-</button></div>`;
+        container.appendChild(row);
+      });
+      const descuento = subtotal >= 1000 ? subtotal*0.10 : 0;
+      const total = subtotal - descuento;
+      const dividir = Math.max(1, parseInt($('#splitCount').value || '1'));
+      const porPersona = total / dividir;
+      const summary = document.createElement('div'); summary.style.marginTop='12px';
+      summary.innerHTML = `<strong>Subtotal: $${subtotal.toFixed(2)}</strong><br>Descuento: $${descuento.toFixed(2)}<br><strong>Total: $${total.toFixed(2)}</strong><br>Pago por persona: $${porPersona.toFixed(2)}`;
+      container.appendChild(summary);
+      document.querySelectorAll('button[data-remove]').forEach(b=>b.addEventListener('click', e=> removeFromCart(e.target.dataset.remove)));
+    }
+
+    // QR
+    function generateQR(text, el){ el.innerHTML=''; const size=120; const img=document.createElement('img'); img.alt='QR'; img.width=size; img.height=size; img.src = `https://chart.googleapis.com/chart?cht=qr&chs=${size}x${size}&chl=${encodeURIComponent(text)}`; el.appendChild(img); }
+
+    // Generar factura como texto y descargar
+    function buildInvoiceText(name, phone, items, subtotal, descuento, total, dividir){
+      const now = new Date();
+      const fecha = now.toLocaleString();
+      let txt = '=========== COMIDA RAPIDA FRANK ===========
+';
+      txt += `Cliente: ${name}
+`;
+      txt += `Teléfono: ${phone || '---'}
+`;
+      txt += `Fecha y Hora: ${fecha}
+
+`;
+      txt += 'Detalle del pedido:
+';
+      items.forEach(it => {
+        txt += `- ${it.nombre} x${it.cantidad} @ $${it.precio.toFixed(2)} = $${(it.precio*it.cantidad).toFixed(2)}
+`;
+      });
+      txt += `
+Subtotal: $${subtotal.toFixed(2)}
+`;
+      txt += `Descuento: $${descuento.toFixed(2)}
+`;
+      txt += `Total a pagar: $${total.toFixed(2)}
+`;
+      txt += `Pago por persona (entre ${dividir}): $${(total/dividir).toFixed(2)}
+`;
+      txt += '===========================================
+';
+      txt += 'Gracias por su compra
+';
+      return txt;
+    }
+
+    function downloadText(filename, text){
+      const blob = new Blob([text], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    }
+
+    // Eventos
+    document.addEventListener('DOMContentLoaded', ()=>{
+      // Login
+      $('#loginBtn').addEventListener('click', ()=>{
+        const u = $('#inputUser').value.trim();
+        const p = $('#inputPass').value.trim();
+        if(u === VALID_USER && p === VALID_PASS){
+          $('#login').classList.add('hidden');
+          $('#app').classList.remove('hidden');
+        } else {
+          alert('Usuario o contraseña incorrectos');
+        }
+      });
+
+      // Menu
+      renderMenu(); renderCart();
+      $('#search').addEventListener('input', e=> renderMenu(e.target.value));
+      $('#genQRBtn').addEventListener('click', ()=> generateQR(location.href, $('#qrcode')));
+      generateQR(location.href, $('#qrcode'));
+
+      // Enviar pedido (genera y descarga TXT)
+      $('#checkoutBtn').addEventListener('click', ()=>{
+        const name = $('#customerName').value.trim();
+        if(!name){ alert('Ingrese nombre del cliente'); return; }
+        const phone = $('#customerPhone').value.trim();
+        const items = Object.keys(cart).map(id => { const m = MENU.find(x=>x.id===id); return { id:m.id, nombre:m.nombre, precio:m.precio, cantidad:cart[id] }; });
+        if(items.length === 0){ alert('El carrito está vacío'); return; }
+        const subtotal = items.reduce((s,i)=> s + i.precio*i.cantidad, 0);
+        const descuento = subtotal >= 1000 ? subtotal*0.10 : 0;
+        const total = subtotal - descuento;
+        const dividir = Math.max(1, parseInt($('#splitCount').value || '1'));
+        const invoiceText = buildInvoiceText(name, phone, items, subtotal, descuento, total, dividir);
+        downloadText('factura_frank.txt', invoiceText);
+        $('#orderStatus').textContent = 'Factura descargada: factura_frank.txt';
+        // reset cart
+        cart = {}; renderCart();
+      });
+
+      // Imprimir
+      $('#printBtn').addEventListener('click', ()=>{
+        const name = $('#customerName').value.trim() || '---';
+        const phone = $('#customerPhone').value.trim() || '---';
+        const items = Object.keys(cart).map(id => { const m = MENU.find(x=>x.id===id); return `${m.nombre} x${cart[id]} - $${(m.precio*cart[id]).toFixed(2)}`; }).join('
+');
+        const subtotal = Object.keys(cart).reduce((s,id)=> s + MENU.find(m=>m.id===id).precio * cart[id], 0);
+        const descuento = subtotal >= 1000 ? subtotal*0.10 : 0;
+        const total = subtotal - descuento;
+        const dividir = Math.max(1, parseInt($('#splitCount').value || '1'));
+        const invoice = `COMIDA RAPIDA FRANK
+Cliente: ${name}
+Tel: ${phone}
+
+Detalle:
+${items}
+
+Subtotal: $${subtotal.toFixed(2)}
+Descuento: $${descuento.toFixed(2)}
+Total: $${total.toFixed(2)}
+Pago por persona: $${(total/dividir).toFixed(2)}
+
+Gracias por su compra`;
+        const w = window.open('','_blank'); w.document.write(`<pre>${invoice}</pre>`); w.document.close(); w.print();
+      });
+    });
+  </script>
+</body>
+</html>
